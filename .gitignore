@@ -1,0 +1,4 @@
+# Photos and private notes live only here (and later on the server). Never commit them.
+data/
+private/
+node_modules/

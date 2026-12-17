@@ -1,0 +1,9 @@
+{
+  "name": "around-the-year",
+  "private": true,
+  "description": "One photo from the same spot, shown on a year circle. Password-protected, no dependencies.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" }
+}
