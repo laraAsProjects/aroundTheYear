@@ -19,11 +19,31 @@ It builds from GitHub, so the code must be pushed first.
 
 ## Photos (each time)
 
-1. Laptop: one subfolder per view (`Treppe/`, `Balkon/`, `Fenster/`, `Bett/`), photos named `YYYY-MM-DD.jpg`
-   (a second photo of a day: add `-2` or `b`, e.g. `2026-11-17b.jpg`), then `sh scripts/prepare-photos.sh <your-folder> <ready-folder>` (see README).
-2. Laptop, upload the whole ready folder with its view subfolders (only new photos; never overwrites one on the server):
-   `rsync -av --ignore-existing -e "ssh -i ~/.ssh/laraas_web" <ready-folder>/ ubuntu@200.234.72.224:server/aroundtheyear-data/photos/`
-3. Nothing to restart: the page shows them at the next reload.
+This is the way actually used (no tools needed on the laptop; the app's image on the server has ImageMagick):
+
+1. Laptop: one folder per view on the Desktop, e.g. `~/Desktop/aroundTheYear-photos/Treppe/2026-11-17.jpg`
+   (views: `Treppe`, `Balkon`, `Fenster`, `Bett`; a second photo of a day: add `-2` or `b`, e.g. `2026-11-17b.jpg`).
+   The file name is the only date (photos sent via a messenger carry a wrong date inside).
+2. Laptop terminal (not logged in to the server), upload to a temporary `raw` folder:
+   `scp -i ~/.ssh/laraas_web -r ~/Desktop/aroundTheYear-photos ubuntu@200.234.72.224:server/aroundtheyear-data/raw`
+   (if `raw` still exists from an earlier run, delete it first: step 5.)
+3. Server: if the folder names differ (lower case, `bed`), rename them to exactly `Treppe`, `Balkon`, `Fenster`, `Bett`:
+   `cd ~/server/aroundtheyear-data/raw && ls` (then `mv treppe Treppe; ...` as needed).
+4. Server, prepare (shrink, strip all metadata incl. GPS) straight into the app's photo folder; existing photos are skipped:
+   `cd ~/server && A="docker compose run --rm --no-deps -v $PWD/aroundtheyear-data:/w aroundtheyear"`
+   then `$A sh scripts/prepare-photos.sh /w/raw /w/photos` → `DONE: … new` and `Checked: no metadata`.
+5. Server, delete the raw originals (they still carry GPS; the originals stay on the laptop):
+   `rm -rf ~/server/aroundtheyear-data/raw`
+6. Nothing to restart: the page shows them at the next reload.
+
+Alternative with ImageMagick on the laptop: `sh scripts/prepare-photos.sh <your-folder> <ready-folder>`, then
+`rsync -av --ignore-existing -e "ssh -i ~/.ssh/laraas_web" <ready-folder>/ ubuntu@200.234.72.224:server/aroundtheyear-data/photos/`.
+
+## Update the app
+
+Server: `cd ~/server && sh setup-aroundtheyear.sh` (rebuilds from GitHub `main`; password, photos and settings stay).
+After a change to the setup script itself, fetch it first:
+`cd ~/server && curl -fsSLO https://raw.githubusercontent.com/laraAsProjects/aroundTheYear/main/deploy/setup-aroundtheyear.sh && sh setup-aroundtheyear.sh`
 
 ## Later
 
