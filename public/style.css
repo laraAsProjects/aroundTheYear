@@ -51,7 +51,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--line); outl
 .tabs button:hover { opacity: .75; }
 .tabs button[aria-selected="true"] { opacity: 1; }
 .tabs button[aria-selected="true"]::after {
-  content: ""; position: absolute; left: 50%; bottom: 5px; width: 18px; margin-left: -9px; height: 1.5px;
+  content: ""; position: absolute; left: 50%; bottom: 1px; width: 18px; margin-left: -9px; height: 1.5px;
   border-radius: 1px; background: var(--sel-line);
 }
 .tabs .vname { font-size: 15px; color: var(--ink); }

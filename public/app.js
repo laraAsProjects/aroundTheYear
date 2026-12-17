@@ -121,23 +121,47 @@
     else note("No photos yet. They will appear here as soon as they are added.");
     render(false);
   }
-  // Small pencil sketches for the views, in the house's style (generic drawings, not of the real house).
-  // Each line is drawn twice, slightly apart, like pencil strokes. Unknown view: a frame + its name.
+  // Small pencil sketches for the views, after the owner's own sketches (17.12.2026), drawn like the house:
+  // each line is a few light, slightly shifted strokes that overshoot a little at the ends.
+  // Lines are point lists in a 40 x 40 box. Matched by name, any case (also "bed"). Unknown view: a frame + its name.
+  const arc = (cx, cy, r, a0, a1, n = 6) => Array.from({ length: n + 1 }, (_, k) => {
+    const a = ((a0 + ((a1 - a0) * k) / n) * Math.PI) / 180;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
   const ICONS = {
-    Treppe: ["M5 34 L5 28 L12 28 L12 22 L19 22 L19 16 L26 16 L26 10 L35 10", "M5 34 L35 34 L35 10"],
-    Balkon: ["M9 4 L9 36", "M9 20 L34 20 L34 24 L9 24", "M3 36 L37 36"],
-    Fenster: ["M8 5 L32 5 L32 33 L8 33 Z", "M20 5 L20 33 M8 18 L32 18"],
-    Bett: ["M5 34 L5 12 M35 34 L35 20", "M5 26 L35 26 M5 31 L35 31", "M8 26 Q8 20 13 20 L17 20 Q19 20 19 23 L19 26",
-      "M19 23 L32 23 Q35 23 35 26"],
+    // stair profile: three steps up to the right, a small tick where it starts
+    treppe: [[[5, 34], [5, 30], [14, 30], [14, 24], [23, 24], [23, 18], [32, 18], [32, 12], [37, 10.5]]],
+    // balcony from the side: the wall, the roof edge slanting down above it, the slab sticking out below
+    balkon: [[[13, 10], [13, 36]], [[9, 4], [21, 13]], [[16, 32], [16, 33], [33, 32.5]]],
+    // open window: the frame, one casement swung open (its left edge upright, top and bottom running to the frame's right side)
+    fenster: [[[8, 4], [32, 4], [32, 36], [8, 36], [8, 4]], [[14.5, 11], [14.5, 29]], [[13, 11.5], [13, 29.5]],
+      [[14.5, 11], [32, 4.5]], [[14.5, 29], [32, 35.5]]],
+    // bed from the side: tall headboard, the pillow as a quarter circle, the mattress, a short foot post
+    bett: [[[5, 6], [5, 37]], arc(5.5, 29, 8, -90, 0), [[13, 22], [34, 22], [34, 29]], [[6, 29], [36, 29]], [[36, 20], [36, 33]]],
   };
-  const FRAME = ["M8 8 L32 8 L32 30 L8 30 Z", "M11 26 L17 18 L21 23 L25 19 L29 26"];
+  ICONS.bed = ICONS.bett;
+  const FRAME = [[[8, 8], [32, 8], [32, 30], [8, 30], [8, 8]], [[11, 26], [17, 18], [21, 23], [25, 19], [29, 26]]];
+  function pencil(lines, seed) {
+    let r = seed;
+    const rnd = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648) - 0.5; // the same strokes every time
+    const out = [];
+    for (const pts of lines) {
+      for (const [w, o] of [[1.15, 0.85], [0.75, 0.5], [0.6, 0.4]]) {
+        const sx = rnd() * 1.4, sy = rnd() * 1.4; // each stroke a little beside the others, the points only slightly uneven
+        const p = pts.map(([x, y]) => [x + sx + rnd() * 0.4, y + sy + rnd() * 0.4]);
+        // overshoot: stretch the first and last segment a little
+        const ext = (a, b) => { const dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1, k = 0.6 + rnd() * 0.8; return [a[0] + (dx / l) * k, a[1] + (dy / l) * k]; };
+        if (p.length > 1) { p[0] = ext(p[0], p[1]); p[p.length - 1] = ext(p[p.length - 1], p[p.length - 2]); }
+        out.push(`<path d="M${p.map(([x, y]) => x.toFixed(1) + " " + y.toFixed(1)).join(" L")}" stroke-width="${w}" opacity="${o}"/>`);
+      }
+    }
+    return out.join("");
+  }
   function viewIcon(name) {
-    const lines = ICONS[name] || FRAME;
-    const wob = (d, k) => d.replace(/-?\d+(\.\d+)?/g, (n, _, i) => (Number(n) + (((i * 7 + k * 3) % 5) - 2) * 0.3).toFixed(2));
-    const paths = lines.map((d) =>
-      `<path d="${d}" stroke-width="1.5" opacity=".9"/><path d="${wob(d, 1)}" stroke-width="1" opacity=".5"/>`).join("");
-    const svg = `<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true" fill="none" stroke="#a5803d" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
-    return ICONS[name] ? svg : svg + `<span class="vname">${name.replace(/[&<>"]/g, "")}</span>`;
+    const key = String(name).toLowerCase(), lines = ICONS[key] || FRAME;
+    const seed = [...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 100000;
+    const svg = `<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true" fill="none" stroke="#a5803d" stroke-linecap="round" stroke-linejoin="round">${pencil(lines, seed)}</svg>`;
+    return ICONS[key] ? svg : svg + `<span class="vname">${name.replace(/[&<>"]/g, "")}</span>`;
   }
   function renderTabs() {
     tabsEl.textContent = "";
