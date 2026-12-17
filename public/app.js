@@ -323,7 +323,7 @@
         el("circle", { cx: F(cx), cy: F(cy), r: 4.4, fill: LINE, stroke: "#fffefb", "stroke-width": 1.4 }, dots);
         yearDots.push({ m, d, x: cx, y: cy });
       }
-      crumbEl.textContent = "The year";
+      crumbEl.textContent = "";
       backBtn.hidden = true;
     } else {
       const m = state.m, [ma0, ma1] = mA(m), mid = (ma0 + ma1) / 2, span = L.dcell * ML[m];
@@ -336,7 +336,7 @@
         cells.push({ n: 1, label: String(d), subs, photo: !!ps, label2: ps ? d + " " + MN[m] : null, pick: ps ? (pt) => openPhoto(m, d, pt) : null });
       }
       ring(g, cells, L.ds[0], L.ds[1], mid - span / 2, mid + span / 2, { fs: L.dfs, lr: L.dlr, sr: L.dsr });
-      crumbEl.textContent = "The year  ›  " + MN[m];
+      crumbEl.textContent = MN[m];
       backBtn.hidden = false;
     }
     // the house in the middle, the same element kept, so its size change glides
