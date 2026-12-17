@@ -24,6 +24,13 @@
   const crumbEl = document.getElementById("crumb");
   const backBtn = document.getElementById("back");
   const noteEl = document.getElementById("note");
+  const tabsEl = document.getElementById("tabs");
+  // where the view icons sit: a quiet row at the bottom (chosen 17.12.), or under the title with data-tabs="top"
+  if (document.body.dataset.tabs !== "top") {
+    tabsEl.classList.add("bottom");
+    document.querySelector(".app").classList.add("tabs-bottom");
+    document.querySelector(".app").appendChild(tabsEl);
+  }
   const reduced = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------- problems: friendly text for the user, details logged on the server under the same code ----------
@@ -85,11 +92,77 @@
       return;
     }
     const data = await r.json();
-    setPhotos(data.photos || []);
+    views = Array.isArray(data.views) ? data.views : [];
     loaded = true;
-    note(photos.size ? "" : "No photos yet. They will appear here as soon as they are added.");
+    // which view: the one shown already, else the link (#Fenster), else the last one on this device, else the first
+    if (!findView(view)) view = (findView(hashView()) || findView(storedView()) || views[0] || {}).name || null;
+    applyView();
+  }
+
+  // ---------- views (one per spot the photo is taken from; tabs under the title) ----------
+  let views = [], view = null, pendingView = null;
+  const findView = (name) => (name ? views.find((v) => v.name === String(name).normalize("NFC")) : null);
+  function hashView() {
+    try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; }
+  }
+  function storedView() {
+    try { return localStorage.getItem("aty-view"); } catch { return null; }
+  }
+  function applyView() {
+    const v = findView(view);
+    setPhotos(v ? v.photos : []);
+    if (views.length > 1 && v) {
+      try { localStorage.setItem("aty-view", v.name); } catch {}
+      if (hashView().normalize("NFC") !== v.name) history.replaceState(history.state, "", "#" + encodeURIComponent(v.name));
+    }
+    renderTabs();
+    if (photos.size) note("");
+    else if (views.length > 1 && views.some((x) => x.photos.length)) note("No photos from " + v.name + " yet.");
+    else note("No photos yet. They will appear here as soon as they are added.");
     render(false);
   }
+  // Small pencil sketches for the views, in the house's style (generic drawings, not of the real house).
+  // Each line is drawn twice, slightly apart, like pencil strokes. Unknown view: a frame + its name.
+  const ICONS = {
+    Treppe: ["M5 34 L5 28 L12 28 L12 22 L19 22 L19 16 L26 16 L26 10 L35 10", "M5 34 L35 34 L35 10",
+      "M8 22 L30 4", "M9 21.5 L9 27 M16.5 15.5 L16.5 21 M24 9.5 L24 15"],
+    Balkon: ["M13 23 L13 5 L27 5 L27 23", "M16 8 L24 8 L24 15 L16 15 Z", "M4 21 L36 21 M4 31 L36 31",
+      "M4 21 L4 31 M9 21 L9 31 M14 21 L14 31 M19 21 L19 31 M24 21 L24 31 M29 21 L29 31 M36 21 L36 31", "M2 34 L38 34"],
+    Fenster: ["M8 5 L32 5 L32 33 L8 33 Z", "M20 5 L20 33 M8 18 L32 18"],
+  };
+  const FRAME = ["M8 8 L32 8 L32 30 L8 30 Z", "M11 26 L17 18 L21 23 L25 19 L29 26"];
+  function viewIcon(name) {
+    const lines = ICONS[name] || FRAME;
+    const wob = (d, k) => d.replace(/-?\d+(\.\d+)?/g, (n, _, i) => (Number(n) + (((i * 7 + k * 3) % 5) - 2) * 0.3).toFixed(2));
+    const paths = lines.map((d) =>
+      `<path d="${d}" stroke-width="1.5" opacity=".9"/><path d="${wob(d, 1)}" stroke-width="1" opacity=".5"/>`).join("");
+    const svg = `<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true" fill="none" stroke="#a5803d" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+    return ICONS[name] ? svg : svg + `<span class="vname">${name.replace(/[&<>"]/g, "")}</span>`;
+  }
+  function renderTabs() {
+    tabsEl.textContent = "";
+    tabsEl.hidden = views.length < 2;
+    for (const v of views) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", v.name === view ? "true" : "false");
+      b.setAttribute("aria-label", v.name);
+      b.title = v.name;
+      b.innerHTML = viewIcon(v.name);
+      b.addEventListener("click", () => switchView(v.name));
+      tabsEl.appendChild(b);
+    }
+  }
+  // a new view keeps the open month; an open photo closes first
+  function switchView(name) {
+    const v = findView(name);
+    if (!v || v.name === view) return;
+    if (photoOpen) { pendingView = v.name; return closePhoto(); }
+    view = v.name;
+    applyView();
+  }
+  window.addEventListener("hashchange", () => switchView(hashView()));
 
   // ---------- geometry ----------
   const P = (r, a) => [C + r * Math.sin(a * RAD), C - r * Math.cos(a * RAD)];
@@ -125,24 +198,39 @@
     state = { lvl: "month", m };
     render(fan);
   }
+  let wantYear = false;
   function goYear() {
-    if (history.state && history.state.lvl === "month") return history.back();
+    if (history.state && history.state.lvl === "month") { wantYear = true; return history.back(); }
     state = { lvl: "year", m: state.m };
     render(false);
   }
   window.addEventListener("popstate", (e) => {
-    const s = e.state || { lvl: "year" };
+    if (e.state === null) {
+      // a typed or tapped link (#Fenster): switch the view, stay where we are
+      wantYear = false;
+      history.replaceState(state.lvl === "month" ? { lvl: "month", m: state.m } : { lvl: "year" }, "");
+      if (photoOpen) closePhoto(true);
+      return switchView(hashView());
+    }
+    // going back/forward: the view stays as it is (older entries may carry another #view);
+    // fixed here, before the hashchange event looks at it
+    if (view && views.length > 1 && hashView().normalize("NFC") !== view) history.replaceState(e.state, "", "#" + encodeURIComponent(view));
+    // Back to the year: skip older month/photo entries (e.g. left by a #view link)
+    if (wantYear && e.state.lvl !== "year") return history.back();
+    wantYear = false;
+    const s = e.state;
     if (photoOpen && s.lvl !== "photo") closePhoto(true);
     if (s.lvl === "photo") { history.replaceState({ lvl: "month", m: s.m }, ""); }
     const lvl = s.lvl === "year" ? "year" : "month";
     const fan = lvl === "month" && (state.lvl !== "month" || state.m !== s.m);
     state = { lvl, m: lvl === "month" ? s.m : state.m };
+    if (pendingView) { view = pendingView; pendingView = null; applyView(); return; }
     render(fan);
   });
   backBtn.addEventListener("click", goYear);
 
   // ---------- the circle ----------
-  let houseG = null, houseState = "none";
+  let houseG = null;
   function render(fan) {
     const L = LV[state.lvl];
     const keep = houseG;
@@ -258,7 +346,7 @@
       img.src = src;
     });
   }
-  const src = (file) => "/photos/" + encodeURIComponent(file);
+  const src = (file) => "/photos/" + encodeURIComponent(view || "") + "/" + encodeURIComponent(file);
 
   async function openPhoto(m, d, pt) {
     const list = pics(m, d);

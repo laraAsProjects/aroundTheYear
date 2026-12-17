@@ -42,6 +42,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--line); outl
 /* ---------- the year ---------- */
 .app { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 8px 24px; }
 .app h1 { margin: 4px 0 0; font: 400 40px/1 var(--script); color: var(--ink); }
+.tabs { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
+.tabs button {
+  position: relative; min-height: 44px; min-width: 44px; padding: 0 7px; border: 0; background: transparent;
+  display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+  opacity: .42; transition: opacity .2s;
+}
+.tabs button:hover { opacity: .75; }
+.tabs button[aria-selected="true"] { opacity: 1; }
+.tabs button[aria-selected="true"]::after {
+  content: ""; position: absolute; left: 50%; bottom: 5px; width: 18px; margin-left: -9px; height: 1.5px;
+  border-radius: 1px; background: var(--sel-line);
+}
+.tabs .vname { font-size: 15px; color: var(--ink); }
+.tabs.bottom { margin-top: 6px; }
 .circle {
   display: block; width: min(100%, calc(100vh - 150px), 760px); height: auto; aspect-ratio: 1 / 1; margin-top: 4px;
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
@@ -51,6 +65,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--line); outl
 .circle .house { transition: transform .45s cubic-bezier(.2, .8, .25, 1); }
 .circle .fan { transform-origin: 300px 300px; animation: fan .42s cubic-bezier(.2, .8, .25, 1); }
 @keyframes fan { from { transform: scale(.62); opacity: 0; } to { transform: none; opacity: 1; } }
+.app.tabs-bottom .circle, .app.tabs-bottom .bar { width: min(100%, calc(100vh - 196px), 760px); }
+.tabs:not([hidden]) ~ .circle, .tabs:not([hidden]) ~ .bar { width: min(100%, calc(100vh - 196px), 760px); }
 .bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   width: min(100%, calc(100vh - 150px), 760px); min-height: 44px; padding: 0 10px;

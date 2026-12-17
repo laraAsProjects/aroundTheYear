@@ -14,6 +14,11 @@ The year as a circle, the house in the middle. Tap a month: all its days open ar
 the day into a gold frame, with the date and year. Several photos on one day: swipe, or the arrows and dots.
 Photos from different years all show on the same day of the one year.
 
+**Views:** the photo is taken from a few spots each time (now Treppe, Balkon, Fenster). Each view has its own
+circle; small pencil icons at the bottom (a staircase, a balcony, a window) switch between them. The open month
+stays open when switching. The last view is remembered on the device, and a link like
+`https://around-the-year.laraas.ch/#Fenster` opens that view. With only one view there are no icons.
+
 - **One shared password.** A device that entered it once stays logged in (signed cookie, renewed on every
   visit; a new password logs everyone out). Without it the server sends nothing but the login page: no photo
   list, no photos, no house drawing.
@@ -29,14 +34,21 @@ Photos from different years all show on the same day of the one year.
 | `scripts/prepare-photos.sh` | shrinks photos to max 2000 px and removes all metadata (GPS location!) |
 | `scripts/make-placeholders.py` | generated test pictures (no real photos) |
 | `deploy/` | server setup script and steps (draft, not run yet) |
-| `data/` | **never committed:** `config.json`, `photos/`, `house/house-pencil.svg` |
+| `data/` | **never committed:** `config.json`, `photos/<view>/`, `house/house-pencil.svg` |
 
-## Photos: the file name is the date
+## Photos: one folder per view, the file name is the date
+
+- One folder per view: `photos/Treppe/`, `photos/Balkon/`, `photos/Fenster/`. The views and their order are set in
+  `config.json` (`"views": ["Treppe", "Balkon", "Fenster"]`); the folder name is the name. Folder names: letters
+  (also ä ö ü), digits, `-` and `_`. Other folders are ignored (and logged); a view without a folder is an empty circle.
+  Photos lying directly in `photos/` are shown in the first view (fallback, logged).
+- To add a view: add the folder and its name in `"views"`, then restart the app. It gets the small frame icon and its
+  name (the three icons are drawn for Treppe, Balkon and Fenster).
 
 The date comes **only from the file name** (photos sent via WhatsApp carry a wrong date inside):
 
 - `2025-11-17.jpg` = the photo of 17 November 2025
-- `2025-11-17-2.jpg`, `2025-11-17-3.jpg` … = more photos of the same day
+- `2025-11-17-2.jpg`, `2025-11-17-3.jpg` … = more photos of the same day (and view)
 - other names are ignored (the server logs them once); impossible dates like `2025-02-30` too.
 - 29 February: the circle has 365 days; a slot for 29 February appears only once there is a photo for it.
 
@@ -44,21 +56,25 @@ The date comes **only from the file name** (photos sent via WhatsApp carry a wro
 
 Needs ImageMagick once: Mac `brew install imagemagick` (Linux: `sudo apt install imagemagick`).
 
-1. Put the photos in one folder and name them by date as above (`.jpg`, `.jpeg`, `.png` or `.heic`).
+1. Make one folder with a subfolder per view, e.g. `Fotos/Treppe/`, `Fotos/Balkon/`, `Fotos/Fenster/`, and put the
+   photos in, named by date as above (`.jpg`, `.jpeg`, `.png` or `.heic`).
 2. In the project folder: `sh scripts/prepare-photos.sh <your-folder> <ready-folder>`
-   - Makes `<ready-folder>/YYYY-MM-DD.jpg`: max 2000 px, turned upright, all metadata removed (incl. GPS);
-     at the end it checks that no metadata is left.
-   - Files with a wrong name are listed and skipped (rename them, run it again). Nothing is guessed.
+   - Makes `<ready-folder>/<view>/YYYY-MM-DD.jpg` (same subfolders): max 2000 px, turned upright, all metadata
+     removed (incl. GPS); at the end it checks that no metadata is left.
+   - Files with a wrong name, files outside a view folder (e.g. a drawing lying next to them) and other file types
+     are listed and skipped (rename or move them, run it again). Nothing is guessed.
    - Safe to run again: photos already in the ready folder are skipped. Your originals are never changed.
-3. Upload: the command is in [`deploy/DEPLOY.md`](deploy/DEPLOY.md) ("Photos"). No restart needed.
+3. Upload the whole ready folder with its subfolders: the command is in [`deploy/DEPLOY.md`](deploy/DEPLOY.md)
+   ("Photos"). Only new photos are copied, nothing on the server is overwritten. No restart needed.
 
 ## Run locally
 
 ```sh
 cp config.example.json data/config.json        # then edit: password (min. 8), secret (min. 16), ownerName
-python3 scripts/make-placeholders.py data/photos --broken   # test pictures (needs Pillow); or your prepared photos
+python3 scripts/make-placeholders.py data/photos --view Treppe   # test pictures (needs Pillow), per view
+python3 scripts/make-placeholders.py data/photos --view Fenster --leap
 npm start                                       # http://localhost:3000
 ```
 
-`DATA_DIR=/some/folder` uses another data folder (with `config.json`, `photos/`, `house/`), `PORT=…` another port.
+`DATA_DIR=/some/folder` uses another data folder (with `config.json`, `photos/<view>/`, `house/`), `PORT=…` another port.
 Without `data/house/house-pencil.svg` the circle simply has no house.

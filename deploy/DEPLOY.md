@@ -19,9 +19,9 @@ It builds from GitHub, so the code must be pushed first.
 
 ## Photos (each time)
 
-1. Laptop: name the photos `YYYY-MM-DD.jpg` (`-2`, `-3` … for more on one day) in one folder, then
-   `sh scripts/prepare-photos.sh <your-folder> <ready-folder>` (see README).
-2. Laptop, upload (never overwrites a photo that is already on the server):
+1. Laptop: one subfolder per view (`Treppe/`, `Balkon/`, `Fenster/`), photos named `YYYY-MM-DD.jpg` (`-2`, `-3` …
+   for more on one day), then `sh scripts/prepare-photos.sh <your-folder> <ready-folder>` (see README).
+2. Laptop, upload the whole ready folder with its view subfolders (only new photos; never overwrites one on the server):
    `rsync -av --ignore-existing -e "ssh -i ~/.ssh/laraas_web" <ready-folder>/ ubuntu@200.234.72.224:server/aroundtheyear-data/photos/`
 3. Nothing to restart: the page shows them at the next reload.
 
@@ -29,5 +29,9 @@ It builds from GitHub, so the code must be pushed first.
 
 - **Update** after a code change: the same command as in step 2 of "First time".
 - **New password or name:** `cd ~/server && sh setup-aroundtheyear.sh --new-password` (everyone has to log in again).
-- **Data:** only on the server in `~/server/aroundtheyear-data/` (`config.json`, `photos/`, `house/`). The app mounts it read-only.
+- **Data:** only on the server in `~/server/aroundtheyear-data/` (`config.json`, `photos/<view>/`, `house/`). The app mounts it read-only.
+- **Views:** running the setup again adds `"views": ["Treppe", "Balkon", "Fenster"]` to `config.json` once if it is
+  missing (password and the rest stay). Other views later: edit `views` there, then `cd ~/server && docker compose restart aroundtheyear`.
+- **Photos uploaded before the views** (directly in `photos/`) show in the first view; to move them:
+  `cd ~/server/aroundtheyear-data/photos && mkdir -p Treppe && mv -n 20*.jpg Treppe/` (`-n` never overwrites).
 - **Server log** (messages with a reference code): `cd ~/server && docker compose logs --tail 50 aroundtheyear`

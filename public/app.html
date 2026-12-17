@@ -8,9 +8,10 @@
 <link rel="icon" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
-<body data-owner="{{OWNER}}">
+<body data-owner="{{OWNER}}" data-tabs="bottom">
 <main class="app">
   <h1>Around the Year(s)</h1>
+  <div class="tabs" id="tabs" role="tablist" aria-label="View" hidden></div>
   <svg class="circle" id="circle" viewBox="0 0 600 600" role="img" aria-label="The year as a circle"></svg>
   <div class="bar">
     <span class="crumb" id="crumb">The year</span>

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generated test pictures (no real photos) for trying the app locally.
 
-    python3 scripts/make-placeholders.py <photos-folder> [--leap] [--broken]
+    python3 scripts/make-placeholders.py <photos-folder> [--view NAME] [--leap] [--broken]
 
 Writes gold-on-white placeholder JPEGs named like real ones (YYYY-MM-DD.jpg, -2 ...).
+--view   write into <photos-folder>/NAME/, with NAME on the pictures and a different set of days
 --leap   also a photo on 29 February 2024
 --broken also a few files with wrong names (the server must ignore and log them)
 Needs Pillow (pip install pillow).
@@ -12,10 +13,16 @@ import os
 import sys
 from PIL import Image, ImageDraw, ImageFont
 
-args = [a for a in sys.argv[1:] if not a.startswith("--")]
+argv = sys.argv[1:]
+VIEW = ""
+if "--view" in argv:
+    i = argv.index("--view")
+    VIEW = argv[i + 1]
+    del argv[i:i + 2]
+args = [a for a in argv if not a.startswith("--")]
 if not args:
     sys.exit(__doc__)
-out = args[0]
+out = os.path.join(args[0], VIEW) if VIEW else args[0]
 os.makedirs(out, exist_ok=True)
 
 DAYS = [
@@ -26,6 +33,9 @@ DAYS = [
     ("2026-11-17", 1, "land"), ("2026-11-17", 2, "land"), ("2025-11-28", 1, "land"),
     ("2025-12-23", 1, "land"), ("2024-12-31", 1, "land"),
 ]
+if VIEW:   # each view gets its own days (17 Nov always, so switching views there can be tried)
+    k = sum(map(ord, VIEW))
+    DAYS = [x for i, x in enumerate(DAYS) if x[0].endswith("11-17") or (i + k) % 3 != 0]
 if "--leap" in sys.argv:
     DAYS.append(("2024-02-29", 1, "land"))
 
@@ -50,7 +60,7 @@ def picture(date, n, shape):
         y = int(h * 0.66) + i * 40
         d.line([(w * 0.1 + i * 60, y), (w * 0.4 + i * 60, y)], fill=fine, width=3)
     d.rectangle([20, 20, w - 20, h - 20], outline=fine, width=4)
-    label = date + ("" if n == 1 else f"  (photo {n})")
+    label = (VIEW + "  " if VIEW else "") + date + ("" if n == 1 else f"  (photo {n})")
     d.text((w // 2, int(h * 0.82)), label, fill=(122, 93, 42), font=font(80), anchor="mm")
     d.text((w // 2, int(h * 0.9)), "placeholder, not a real photo", fill=(138, 108, 54), font=font(44), anchor="mm")
     name = date + ("" if n == 1 else f"-{n}") + ".jpg"

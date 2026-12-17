@@ -2,7 +2,7 @@
 // No dependencies, just Node (>= 18).
 //
 //   data/config.json            password, secret, owner's name - never committed
-//   data/photos/YYYY-MM-DD.jpg  the photos (YYYY-MM-DD-2.jpg, -3 ... for more on one day) - never committed
+//   data/photos/<view>/YYYY-MM-DD.jpg  the photos, one folder per view (YYYY-MM-DD-2.jpg, -3 ... for more on one day) - never committed
 //   data/house/house-pencil.svg the house drawing in the circle - never committed
 //
 // One shared password. A device that entered it once stays logged in (signed cookie,
@@ -106,29 +106,77 @@ function realDate(y, m, d) {
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
-let photoCache = { at: 0, list: null };
-function scanPhotos() {
-  if (photoCache.list && Date.now() - photoCache.at < 3000) return photoCache.list;
-  let names = [];
+// Views: one subfolder of photos/ per spot the photo is taken from (photos/Treppe/2025-11-17.jpg).
+// Their names and order come from config.json "views"; the label shown = the folder name.
+// Without "views" in the config: the subfolders found, alphabetically.
+// Photos directly in photos/ belong to the first view (fallback, logged once).
+const VIEW_NAME = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,39}$/u;
+const nfc = (s) => String(s).normalize("NFC"); // a Mac may send "ä" as two characters
+let CONFIG_VIEWS = null;
+if (config.views !== undefined) {
+  if (!Array.isArray(config.views) || !config.views.length) throw new Error("config.json 'views': a list of folder names, e.g. [\"Treppe\", \"Balkon\"]");
+  CONFIG_VIEWS = config.views.map(nfc);
+  for (const v of CONFIG_VIEWS) if (!VIEW_NAME.test(v)) throw new Error(`config.json 'views': "${v}" - use only letters, digits, - and _`);
+  if (new Set(CONFIG_VIEWS).size !== CONFIG_VIEWS.length) throw new Error("config.json 'views': a name is there twice");
+}
+
+function readPhotoDir(dir, label) {
+  const list = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const name = ent.name;
+    if (name.startsWith(".") || ent.isDirectory()) continue;
+    const where = label ? `${label}/${name}` : name;
+    if (!ent.isFile()) { logOnce("type:" + where, `ignored "${where}": not a normal file`); continue; }
+    const m = PHOTO_NAME.exec(name);
+    if (!m) { logOnce("name:" + where, `ignored photo file "${where}": the name is not YYYY-MM-DD.jpg or YYYY-MM-DD-2.jpg`); continue; }
+    const [y, mo, d, n] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 1)];
+    if (!realDate(y, mo, d)) { logOnce("date:" + where, `ignored photo file "${where}": ${m[1]}-${m[2]}-${m[3]} is not a real date`); continue; }
+    if (m[4] && (n < 2 || m[4].startsWith("0"))) { logOnce("num:" + where, `ignored photo file "${where}": the number after the date must be 2 or more`); continue; }
+    list.push({ file: name, year: y, month: mo, day: d, n, path: path.join(dir, name) });
+  }
+  return list;
+}
+
+// Returns { views: [{ name, photos: [...] }], files: Map("view/file" -> path on disk) }.
+// Only files in this map are ever served.
+let photoCache = { at: 0, data: null };
+function scanPhotos(fresh) {
+  if (!fresh && photoCache.data && Date.now() - photoCache.at < 3000) return photoCache.data;
+  let ents = [];
   try {
-    names = fs.readdirSync(PHOTO_DIR);
+    ents = fs.readdirSync(PHOTO_DIR, { withFileTypes: true });
   } catch (err) {
     if (err.code !== "ENOENT") throw err;
     logOnce("nodir", `photos folder ${PHOTO_DIR} does not exist yet: showing no photos`);
   }
-  const list = [];
-  for (const name of names) {
-    if (name.startsWith(".")) continue;
-    const m = PHOTO_NAME.exec(name);
-    if (!m) { logOnce("name:" + name, `ignored photo file "${name}": the name is not YYYY-MM-DD.jpg or YYYY-MM-DD-2.jpg`); continue; }
-    const [y, mo, d, n] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 1)];
-    if (!realDate(y, mo, d)) { logOnce("date:" + name, `ignored photo file "${name}": ${m[1]}-${m[2]}-${m[3]} is not a real date`); continue; }
-    if (m[4] && (n < 2 || m[4].startsWith("0"))) { logOnce("num:" + name, `ignored photo file "${name}": the number after the date must be 2 or more`); continue; }
-    list.push({ file: name, year: y, month: mo, day: d, n });
+  const dirs = new Map(); // view name (NFC) -> folder name on disk
+  for (const e of ents) {
+    if (!e.isDirectory() || e.name.startsWith(".")) continue;
+    const v = nfc(e.name);
+    if (!VIEW_NAME.test(v)) { logOnce("view:" + e.name, `ignored folder "photos/${e.name}": a view name may only have letters, digits, - and _`); continue; }
+    if (CONFIG_VIEWS && !CONFIG_VIEWS.includes(v)) { logOnce("extra:" + v, `ignored folder "photos/${e.name}": it is not in config.json "views"`); continue; }
+    dirs.set(v, e.name);
   }
-  list.sort((a, b) => a.month - b.month || a.day - b.day || a.year - b.year || a.n - b.n || (a.file < b.file ? -1 : 1));
-  photoCache = { at: Date.now(), list };
-  return list;
+  const names = CONFIG_VIEWS || (dirs.size ? [...dirs.keys()].sort((a, b) => a.localeCompare(b)) : ["Photos"]);
+  const views = [], files = new Map();
+  names.forEach((name, i) => {
+    let list = dirs.has(name) ? readPhotoDir(path.join(PHOTO_DIR, dirs.get(name)), name) : [];
+    if (i === 0 && ents.some((e) => e.isFile() && !e.name.startsWith("."))) {
+      const loose = readPhotoDir(PHOTO_DIR, "");
+      if (loose.length) logOnce("loose", `${loose.length} photo(s) directly in photos/ (no view folder): shown in the first view "${name}"`);
+      const have = new Set(list.map((p) => p.file));
+      for (const p of loose) {
+        if (have.has(p.file)) logOnce("dup:" + p.file, `ignored photos/${p.file}: "${name}/${p.file}" exists too`);
+        else list.push(p);
+      }
+    }
+    list.sort((a, b) => a.month - b.month || a.day - b.day || a.year - b.year || a.n - b.n || (a.file < b.file ? -1 : 1));
+    for (const p of list) files.set(name + "/" + p.file, p.path);
+    views.push({ name, photos: list.map(({ file, year, month, day }) => ({ file, year, month, day })) });
+  });
+  const data = { views, files };
+  photoCache = { at: Date.now(), data };
+  return data;
 }
 
 // ---------- responses ----------
@@ -189,8 +237,8 @@ function acceptReport() {
 //   /                       login page, or the year circle once logged in
 //   POST /login             {password}
 //   /app.js                 the page logic (logged in)
-//   /api/photos             the list of photos (logged in)
-//   /photos/<file>          one photo (logged in)
+//   /api/photos             the views and their photos (logged in)
+//   /photos/<view>/<file>   one photo (logged in)
 //   /house.svg              the house drawing (logged in)
 //   POST /api/report        {ref, what, detail}: a problem seen in the browser (logged in)
 
@@ -231,15 +279,16 @@ const server = http.createServer(async (req, res) => {
     if (p === "/app.js") return sendFile(res, path.join(PUBLIC_DIR, "app.js"), { "Cache-Control": "no-cache" });
 
     if (p === "/api/photos") {
-      const list = scanPhotos().map(({ file, year, month, day }) => ({ file, year, month, day }));
-      return json(res, { photos: list });
+      return json(res, { views: scanPhotos().views });
     }
 
     if (p.startsWith("/photos/")) {
-      const name = decodeURIComponent(p.slice("/photos/".length));
-      const m = PHOTO_NAME.exec(name);
-      if (!m || name.includes("/")) return send(res, 404, "Not found");
-      return sendFile(res, path.join(PHOTO_DIR, name), { "Cache-Control": "private, max-age=86400" });
+      // /photos/<view>/<file>: served only if the scan listed exactly this file
+      let key = "";
+      try { key = nfc(decodeURIComponent(p.slice("/photos/".length))); } catch { return send(res, 404, "Not found"); }
+      const file = scanPhotos().files.get(key) || scanPhotos(true).files.get(key);
+      if (!file) return send(res, 404, "Not found");
+      return sendFile(res, file, { "Cache-Control": "private, max-age=86400" });
     }
 
     if (p === "/house.svg") {
@@ -268,8 +317,8 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, () => {
     let n = "?";
-    try { n = scanPhotos().length; } catch (err) { logRef(refCode(), "photos folder can't be read", String(err)); }
-    console.log(`Around the Year on http://localhost:${PORT}  (${n} photo${n === 1 ? "" : "s"} in ${PHOTO_DIR})`);
+    try { n = scanPhotos().views.map((v) => `${v.name}: ${v.photos.length}`).join(", "); } catch (err) { logRef(refCode(), "photos folder can't be read", String(err)); }
+    console.log(`Around the Year on http://localhost:${PORT}  (photos in ${PHOTO_DIR}: ${n})`);
   });
 }
 module.exports = { server, PHOTO_NAME };

@@ -7,8 +7,8 @@
 # before changing a file, and stops with a clear message if anything is off.
 #
 # Data lives only in ./aroundtheyear-data on the server (never in git):
-#   config.json               password + secret + owner's name (asked here the first time)
-#   photos/YYYY-MM-DD.jpg     the photos (uploaded from the laptop)
+#   config.json               password + secret + owner's name (asked here the first time) + views
+#   photos/<view>/YYYY-MM-DD.jpg  the photos, one folder per view (uploaded from the laptop)
 #   house/house-pencil.svg    the house drawing (uploaded once from the laptop)
 # The app only reads this folder (mounted read-only), so it can never change a photo.
 # New password or name later:   sh setup-aroundtheyear.sh --new-password
@@ -127,7 +127,7 @@ if [ ! -f "$DATA/config.json" ] || [ "$NEW_PASSWORD" = yes ]; then
     const fs = require("fs"), crypto = require("crypto"), f = "/w/config.json";
     const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : {};
     const input = fs.readFileSync(0, "utf8"), i = input.indexOf("\n");
-    const c = { password: input.slice(i + 1), secret: old.secret || crypto.randomBytes(32).toString("hex"), ownerName: input.slice(0, i).trim() };
+    const c = { ...old, password: input.slice(i + 1), secret: old.secret || crypto.randomBytes(32).toString("hex"), ownerName: input.slice(0, i).trim() };
     fs.writeFileSync(f + ".tmp", JSON.stringify(c, null, 1), { mode: 0o644 }); fs.renameSync(f + ".tmp", f);' ||
     stop "the password could not be saved. Nothing else changed."
   PW1=""; PW2=""
@@ -137,9 +137,27 @@ else
   echo "ok   password is already set (new one: sh setup-aroundtheyear.sh --new-password)"
   RESTART=no
 fi
+# 6b. Views (one photo folder per spot): added once if missing; existing keys (password!) stay as they are.
+#     To change them later: edit "views" in $DATA/config.json, then: docker compose restart aroundtheyear
+[ -r "$DATA/config.json" ] || stop "$DATA/config.json can't be read. Please send this output to Claude."
+if ! grep -q '"views"' "$DATA/config.json"; then
+  cp -p "$DATA/config.json" "$DATA/config.json.backup-$STAMP-views"
+  echo "     backup: $DATA/config.json.backup-$STAMP-views"
+  NODE -e '
+    const fs = require("fs"), f = "/w/config.json";
+    const c = JSON.parse(fs.readFileSync(f, "utf8"));
+    if (!c.password || !c.secret) { console.log("config.json has no password"); process.exit(1); }
+    if (!c.views) c.views = ["Treppe", "Balkon", "Fenster"];
+    fs.writeFileSync(f + ".tmp", JSON.stringify(c, null, 1), { mode: 0o644 }); fs.renameSync(f + ".tmp", f);' < /dev/null ||
+    stop "the views could not be added to config.json (it is unchanged, backup next to it)."
+  echo "new  views Treppe, Balkon, Fenster added to $DATA/config.json (password unchanged)"
+  RESTART=yes
+else
+  echo "ok   views are set in config.json"
+fi
 [ -f "$DATA/house/house-pencil.svg" ] && echo "ok   house drawing is there" ||
   echo "     (no house drawing yet: the page works without it; upload it to $DATA/house/house-pencil.svg)"
-echo "     photos on the server: $(find "$DATA/photos" -maxdepth 1 -type f -name '*.jp*g' | wc -l)"
+echo "     photos on the server: $(find "$DATA/photos" -maxdepth 2 -type f -name '*.jp*g' | wc -l)"
 
 # 7. Add the app to the live compose file and start only it
 if [ "$HAVE_APP" = no ]; then
