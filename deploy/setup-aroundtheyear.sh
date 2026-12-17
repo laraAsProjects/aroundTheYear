@@ -1,5 +1,5 @@
 #!/bin/sh
-# DRAFT, not run yet (17.12.2026). Adds Around the Year to an existing ~/server setup
+# Live since 17.12.2026. Adds Around the Year to an existing ~/server setup
 # (Caddy + other apps), or updates it. Same pattern as sportLog's setup script.
 #   cd ~/server && sh setup-aroundtheyear.sh
 # Safe to run again. It never deletes data and never touches the other apps:
@@ -137,23 +137,31 @@ else
   echo "ok   password is already set (new one: sh setup-aroundtheyear.sh --new-password)"
   RESTART=no
 fi
-# 6b. Views (one photo folder per spot): added once if missing; existing keys (password!) stay as they are.
-#     To change them later: edit "views" in $DATA/config.json, then: docker compose restart aroundtheyear
+# 6b. Views (one photo folder per spot). Only the known default lists are changed:
+#     no "views" yet -> Treppe, Balkon, Fenster, Bett;  exactly Treppe, Balkon, Fenster -> Bett added at the end.
+#     Any other list stays as it is (never removed or reordered). Other keys (password!) are never touched.
+#     To change them by hand: edit "views" in $DATA/config.json, then: docker compose restart aroundtheyear
 [ -r "$DATA/config.json" ] || stop "$DATA/config.json can't be read. Please send this output to Claude."
-if ! grep -q '"views"' "$DATA/config.json"; then
+VIEWS_JS='
+  const fs = require("fs"), f = "/w/config.json", write = process.argv[1] === "write";
+  const c = JSON.parse(fs.readFileSync(f, "utf8"));
+  if (!c.password || !c.secret) { console.log("config.json has no password"); process.exit(1); }
+  const old = JSON.stringify(c.views);
+  if (!c.views) c.views = ["Treppe", "Balkon", "Fenster", "Bett"];
+  else if (old === JSON.stringify(["Treppe", "Balkon", "Fenster"])) c.views = [...c.views, "Bett"];
+  if (JSON.stringify(c.views) === old) { console.log("same"); process.exit(0); }
+  if (write) { fs.writeFileSync(f + ".tmp", JSON.stringify(c, null, 1), { mode: 0o644 }); fs.renameSync(f + ".tmp", f); }
+  console.log(c.views.join(", "));'
+VIEWS_NOW=$(NODE -e "$VIEWS_JS" check < /dev/null) || stop "config.json could not be read ($VIEWS_NOW). Nothing changed."
+if [ "$VIEWS_NOW" = same ]; then
+  echo "ok   views are set in config.json"
+else
   cp -p "$DATA/config.json" "$DATA/config.json.backup-$STAMP-views"
   echo "     backup: $DATA/config.json.backup-$STAMP-views"
-  NODE -e '
-    const fs = require("fs"), f = "/w/config.json";
-    const c = JSON.parse(fs.readFileSync(f, "utf8"));
-    if (!c.password || !c.secret) { console.log("config.json has no password"); process.exit(1); }
-    if (!c.views) c.views = ["Treppe", "Balkon", "Fenster"];
-    fs.writeFileSync(f + ".tmp", JSON.stringify(c, null, 1), { mode: 0o644 }); fs.renameSync(f + ".tmp", f);' < /dev/null ||
-    stop "the views could not be added to config.json (it is unchanged, backup next to it)."
-  echo "new  views Treppe, Balkon, Fenster added to $DATA/config.json (password unchanged)"
+  NODE -e "$VIEWS_JS" write < /dev/null > /dev/null ||
+    stop "the views could not be saved in config.json (backup next to it)."
+  echo "new  views in $DATA/config.json: $VIEWS_NOW (password unchanged)"
   RESTART=yes
-else
-  echo "ok   views are set in config.json"
 fi
 [ -f "$DATA/house/house-pencil.svg" ] && echo "ok   house drawing is there" ||
   echo "     (no house drawing yet: the page works without it; upload it to $DATA/house/house-pencil.svg)"

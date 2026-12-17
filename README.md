@@ -5,7 +5,7 @@ Photos, the password and the house drawing stay in the gitignored `data/` folder
 
 - Decisions: kept privately (not in this repo)
 - Design: finished 17.12.2026 (decisions kept privately, outside this repo); the drafts page was deleted. The look can be rebuilt with `python3 design/gen-photoview.py <dir> --new-canvas` (needs the drawing in `data/house/`).
-- Address: https://around-the-year.laraas.ch (not live yet; server steps in [`deploy/DEPLOY.md`](deploy/DEPLOY.md)).
+- Address: https://around-the-year.laraas.ch (live since 17.12.2026; server steps in [`deploy/DEPLOY.md`](deploy/DEPLOY.md)).
 
 ## The app (first version, 17.12.2026)
 
@@ -14,8 +14,8 @@ The year as a circle, the house in the middle. Tap a month: all its days open ar
 the day into a gold frame, with the date and year. Several photos on one day: swipe, or the arrows and dots.
 Photos from different years all show on the same day of the one year.
 
-**Views:** the photo is taken from a few spots each time (now Treppe, Balkon, Fenster). Each view has its own
-circle; small pencil icons at the bottom (a staircase, a balcony, a window) switch between them. The open month
+**Views:** the photo is taken from a few spots each time (now Treppe, Balkon, Fenster, Bett). Each view has its own
+circle; small pencil icons at the bottom (a staircase, a balcony, a window, a bed) switch between them. The open month
 stays open when switching. The last view is remembered on the device, and a link like
 `https://around-the-year.laraas.ch/#Fenster` opens that view. With only one view there are no icons.
 
@@ -33,17 +33,17 @@ stays open when switching. The last view is remembered on the device, and a link
 | `public/` | the page: `app.html` + `app.js` (circle and photo view), `login.html`, `style.css`, fonts |
 | `scripts/prepare-photos.sh` | shrinks photos to max 2000 px and removes all metadata (GPS location!) |
 | `scripts/make-placeholders.py` | generated test pictures (no real photos) |
-| `deploy/` | server setup script and steps (draft, not run yet) |
+| `deploy/` | server setup script and steps (live since 17.12.2026) |
 | `data/` | **never committed:** `config.json`, `photos/<view>/`, `house/house-pencil.svg` |
 
 ## Photos: one folder per view, the file name is the date
 
-- One folder per view: `photos/Treppe/`, `photos/Balkon/`, `photos/Fenster/`. The views and their order are set in
-  `config.json` (`"views": ["Treppe", "Balkon", "Fenster"]`); the folder name is the name. Folder names: letters
+- One folder per view: `photos/Treppe/`, `photos/Balkon/`, `photos/Fenster/`, `photos/Bett/`. The views and their order are set in
+  `config.json` (`"views": ["Treppe", "Balkon", "Fenster", "Bett"]`); the folder name is the name. Folder names: letters
   (also ä ö ü), digits, `-` and `_`. Other folders are ignored (and logged); a view without a folder is an empty circle.
   Photos lying directly in `photos/` are shown in the first view (fallback, logged).
 - To add a view: add the folder and its name in `"views"`, then restart the app. It gets the small frame icon and its
-  name (the three icons are drawn for Treppe, Balkon and Fenster).
+  name (icons are drawn for Treppe, Balkon, Fenster and Bett).
 
 The date comes **only from the file name** (photos sent via WhatsApp carry a wrong date inside):
 
@@ -56,7 +56,7 @@ The date comes **only from the file name** (photos sent via WhatsApp carry a wro
 
 Needs ImageMagick once: Mac `brew install imagemagick` (Linux: `sudo apt install imagemagick`).
 
-1. Make one folder with a subfolder per view, e.g. `Fotos/Treppe/`, `Fotos/Balkon/`, `Fotos/Fenster/`, and put the
+1. Make one folder with a subfolder per view, e.g. `Fotos/Treppe/`, `Fotos/Balkon/`, `Fotos/Fenster/`, `Fotos/Bett/`, and put the
    photos in, named by date as above (`.jpg`, `.jpeg`, `.png` or `.heic`).
 2. In the project folder: `sh scripts/prepare-photos.sh <your-folder> <ready-folder>`
    - Makes `<ready-folder>/<view>/YYYY-MM-DD.jpg` (same subfolders): max 2000 px, turned upright, all metadata

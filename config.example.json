@@ -2,5 +2,5 @@
   "password": "replace-with-the-shared-password",
   "secret": "replace-with-a-long-random-string",
   "ownerName": "the name shown in 'Please tell …' messages",
-  "views": ["Treppe", "Balkon", "Fenster"]
+  "views": ["Treppe", "Balkon", "Fenster", "Bett"]
 }
