@@ -229,6 +229,27 @@
   });
   backBtn.addEventListener("click", goYear);
 
+  // ---------- year view: tapping a photo dot ----------
+  // Only when it is clear which dot is meant: within ~22 px of a finger tap (~10 px with a mouse or pen)
+  // exactly one photo day -> its photo opens right away (from the dot); two or more -> their month opens,
+  // where the days are big. Nothing near -> the tap goes on as usual (month slice -> month).
+  let yearDots = [], lastPointer = "mouse";
+  svg.addEventListener("pointerdown", (e) => { lastPointer = e.pointerType || "mouse"; }, true);
+  svg.addEventListener("click", (e) => {
+    if (state.lvl !== "year" || photoOpen || !yearDots.length) return;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const type = e.pointerType || lastPointer;
+    const radius = (type === "touch" ? 22 : 10) / ctm.a; // CSS px -> circle units
+    const x = (e.clientX - ctm.e) / ctm.a, y = (e.clientY - ctm.f) / ctm.d;
+    const near = yearDots.filter((p) => Math.hypot(p.x - x, p.y - y) <= radius);
+    if (!near.length) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (near.length === 1) openPhoto(near[0].m, near[0].d, [near[0].x, near[0].y]);
+    else goMonth(near.sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0].m);
+  }, true);
+
   // ---------- the circle ----------
   let houseG = null;
   function render(fan) {
@@ -266,18 +287,17 @@
     ring(yearG, months, L.yr[0], L.yr[1], 0, 360, { fs: L.yfs, script: true });
 
     if (state.lvl === "year") {
-      // a dot per day on the outer edge; photo days bigger, tapping one opens its month
+      // a dot on the outer edge for each day with a photo (no dots for the other days: a plain line).
+      // Tapping near a dot is handled in yearTap() below.
       let n = 0;
-      const dots = el("g", {}, yearG);
+      const dots = el("g", { "pointer-events": "none" }, yearG);
+      yearDots = [];
       for (let m = 0; m < 12; m++) for (let d = 1; d <= ML[m]; d++) {
         const a = ((n + 0.5) / YD) * 360; n++;
-        const has = !!pics(m, d), [cx, cy] = P(L.yr[1], a);
-        el("circle", { cx: F(cx), cy: F(cy), r: has ? 4.4 : 1.6, fill: has ? LINE : FINE, stroke: "#fffefb", "stroke-width": has ? 1.4 : 0, "pointer-events": "none" }, dots);
-        if (has) {
-          const mm = m;
-          const hit = el("circle", { cx: F(cx), cy: F(cy), r: 11, fill: "transparent", class: "tap" }, dots);
-          hit.addEventListener("click", (e) => { e.stopPropagation(); goMonth(mm); });
-        }
+        if (!pics(m, d)) continue;
+        const [cx, cy] = P(L.yr[1], a);
+        el("circle", { cx: F(cx), cy: F(cy), r: 4.4, fill: LINE, stroke: "#fffefb", "stroke-width": 1.4 }, dots);
+        yearDots.push({ m, d, x: cx, y: cy });
       }
       crumbEl.textContent = "The year";
       backBtn.hidden = true;

@@ -12,6 +12,9 @@ Photos, the password and the house drawing stay in the gitignored `data/` folder
 The year as a circle, the house in the middle. Tap a month: all its days open around the small year ring
 (white = no photo, light cream = has a photo, gold outline = open). Tap a tinted day: its photo grows out of
 the day into a gold frame, with the date and year. Several photos on one day: swipe, or the arrows and dots.
+In the year view each day with a photo has a gold dot on the outer edge. Tapping a dot opens its photo
+directly when it is clear which one is meant (only one photo day within about a fingertip, 22 px; with a
+mouse 10 px); if several are that close, their month opens instead. Close or back returns to the year.
 Photos from different years all show on the same day of the one year.
 
 **Views:** the photo is taken from a few spots each time (now Treppe, Balkon, Fenster, Bett). Each view has its own
