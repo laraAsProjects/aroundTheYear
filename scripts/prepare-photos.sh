@@ -12,6 +12,8 @@
 # The FILE NAME is the date (photos from WhatsApp carry the wrong capture date):
 #   YYYY-MM-DD.jpg      the photo of that day
 #   YYYY-MM-DD-2.jpg    a second photo of the same day and view, then -3, -4 ...
+#   YYYY-MM-DDb.jpg     the same with one letter: b, c ... (also -b, _b, _2; upper or lower case)
+#   The name is kept as it is; only the ending becomes .jpg.
 #   .jpg .jpeg .png .heic are read (any case); the output is always .jpg.
 # Everything else (other names, files outside a view folder, other file types) is listed
 # and skipped: rename or move it and run this again. Nothing is guessed.
@@ -58,14 +60,15 @@ prepare() {
   stem=${name%.*}; ext=$(echo "${name##*.}" | tr 'A-Z' 'a-z')
   [ "$stem" != "$name" ] || ext=""
   case $ext in jpg|jpeg|png|heic) ;; *) bad "$v/$name" "not a photo type this script reads (.jpg .jpeg .png .heic)"; return ;; esac
-  if echo "$stem" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}(-([2-9]|[1-9][0-9]))?$'; then
+  if echo "$stem" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}([-_]?[A-Za-z]|[-_]([2-9]|[1-9][0-9]))?$'; then
     valid_date "$(echo "$stem" | cut -c1-10)" || { bad "$v/$name" "$(echo "$stem" | cut -c1-10) is not a real date"; return; }
   else
-    bad "$v/$name" "the name must be YYYY-MM-DD (or YYYY-MM-DD-2, -3 ... for more photos of one day)"; return
+    bad "$v/$name" "the name must be YYYY-MM-DD; a second photo of a day: YYYY-MM-DD-2 or YYYY-MM-DDb (one letter or a number 2-99)"; return
   fi
-  # two originals for the same photo (e.g. 2025-11-17.jpg and 2025-11-17.heic)?
-  case "$NEWLIST" in *"|$v/$stem|"*) bad "$v/$name" "there is another photo named $stem in $v/; give one of them -2"; return ;; esac
-  NEWLIST="$NEWLIST|$v/$stem|"
+  # two originals for the same photo (e.g. 2025-11-17.jpg and 2025-11-17.heic, or 2025-11-17b and 2025-11-17-B)?
+  key="$(echo "$stem" | cut -c1-10)$(echo "$stem" | cut -c11- | tr 'A-Z' 'a-z' | sed 's/^[-_]//')"
+  case "$NEWLIST" in *"|$v/$key|"*) bad "$v/$name" "there is another photo for the same day and number in $v/ ($key); give one of them another letter or number"; return ;; esac
+  NEWLIST="$NEWLIST|$v/$key|"
   target="$OUT/$v/$stem.jpg"
   if [ -e "$target" ]; then skip_n=$((skip_n + 1)); echo "already there: $v/$stem.jpg"; return; fi
   mkdir -p "$OUT/$v"

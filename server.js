@@ -95,7 +95,8 @@ setInterval(() => {
 // File names: YYYY-MM-DD.jpg, then YYYY-MM-DD-2.jpg, -3 ... for more photos of the same day.
 // Anything else is ignored and logged once (hidden files like .DS_Store silently).
 
-const PHOTO_NAME = /^(\d{4})-(\d{2})-(\d{2})(?:-(\d{1,2}))?\.(jpe?g)$/i;
+// After the date, for more photos of the same day: one letter (2026-11-17b, -b, _b) or a number 2-99 (-2, _2).
+const PHOTO_NAME = /^(\d{4})-(\d{2})-(\d{2})(?:[-_]?([a-z])|[-_](\d{1,2}))?\.(jpe?g)$/i;
 const loggedNames = new Set();
 function logOnce(key, text) {
   if (loggedNames.has(key)) return;
@@ -128,10 +129,12 @@ function readPhotoDir(dir, label) {
     const where = label ? `${label}/${name}` : name;
     if (!ent.isFile()) { logOnce("type:" + where, `ignored "${where}": not a normal file`); continue; }
     const m = PHOTO_NAME.exec(name);
-    if (!m) { logOnce("name:" + where, `ignored photo file "${where}": the name is not YYYY-MM-DD.jpg or YYYY-MM-DD-2.jpg`); continue; }
-    const [y, mo, d, n] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 1)];
+    if (!m) { logOnce("name:" + where, `ignored photo file "${where}": the name is not YYYY-MM-DD.jpg (or YYYY-MM-DD-2.jpg / YYYY-MM-DDb.jpg)`); continue; }
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    // order within a day: no suffix first, then 2/b, 3/c ... (a letter counts as its place in the alphabet)
+    const n = m[4] ? m[4].toLowerCase().charCodeAt(0) - 96 : m[5] ? Number(m[5]) : 0;
     if (!realDate(y, mo, d)) { logOnce("date:" + where, `ignored photo file "${where}": ${m[1]}-${m[2]}-${m[3]} is not a real date`); continue; }
-    if (m[4] && (n < 2 || m[4].startsWith("0"))) { logOnce("num:" + where, `ignored photo file "${where}": the number after the date must be 2 or more`); continue; }
+    if (m[5] && (n < 2 || m[5].startsWith("0"))) { logOnce("num:" + where, `ignored photo file "${where}": the number after the date must be 2 or more`); continue; }
     list.push({ file: name, year: y, month: mo, day: d, n, path: path.join(dir, name) });
   }
   return list;

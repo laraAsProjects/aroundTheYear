@@ -19,8 +19,8 @@ It builds from GitHub, so the code must be pushed first.
 
 ## Photos (each time)
 
-1. Laptop: one subfolder per view (`Treppe/`, `Balkon/`, `Fenster/`, `Bett/`), photos named `YYYY-MM-DD.jpg` (`-2`, `-3` …
-   for more on one day), then `sh scripts/prepare-photos.sh <your-folder> <ready-folder>` (see README).
+1. Laptop: one subfolder per view (`Treppe/`, `Balkon/`, `Fenster/`, `Bett/`), photos named `YYYY-MM-DD.jpg`
+   (a second photo of a day: add `-2` or `b`, e.g. `2026-11-17b.jpg`), then `sh scripts/prepare-photos.sh <your-folder> <ready-folder>` (see README).
 2. Laptop, upload the whole ready folder with its view subfolders (only new photos; never overwrites one on the server):
    `rsync -av --ignore-existing -e "ssh -i ~/.ssh/laraas_web" <ready-folder>/ ubuntu@200.234.72.224:server/aroundtheyear-data/photos/`
 3. Nothing to restart: the page shows them at the next reload.

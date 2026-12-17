@@ -48,8 +48,11 @@ stays open when switching. The last view is remembered on the device, and a link
 The date comes **only from the file name** (photos sent via WhatsApp carry a wrong date inside):
 
 - `2025-11-17.jpg` = the photo of 17 November 2025
-- `2025-11-17-2.jpg`, `2025-11-17-3.jpg` … = more photos of the same day (and view)
-- other names are ignored (the server logs them once); impossible dates like `2025-02-30` too.
+- a second photo of a day: add `-2` or `b` (`2026-11-17-2.jpg` or `2026-11-17b.jpg`), then `-3`/`c` …
+  Also accepted: `-b`, `_b`, `_2`, upper case (`2026-11-17B.JPG`). One letter or a number 2–99, nothing longer.
+  On the page: the photo without a suffix first, then 2/b, 3/c …
+- other names are ignored (the server logs them once), e.g. `2026-11-17bb.jpg`, `2026-11-17-1.jpg`, `2026-11-172.jpg`;
+  impossible dates like `2025-02-30` too.
 - 29 February: the circle has 365 days; a slot for 29 February appears only once there is a photo for it.
 
 ## Prepare and upload photos (on the laptop)

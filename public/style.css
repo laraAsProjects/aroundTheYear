@@ -108,7 +108,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--line); outl
 .cap .date { font: 400 50px/1 var(--script); color: var(--ink); }
 .cap .year { font-size: 21px; font-weight: 500; letter-spacing: .14em; color: var(--muted); font-variant-numeric: lining-nums; }
 .many { display: flex; flex-direction: column; align-items: center; }
-.dots { display: flex; }
+.dots { display: flex; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
 .dots button { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .dots span { display: block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--sel-line); }
 .dots [aria-pressed="true"] span { background: var(--sel-line); }
